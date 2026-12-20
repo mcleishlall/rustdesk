@@ -41,7 +41,7 @@ jobs:
           python -m pip install --disable-pip-version-check -q protobuf==5.29.3 grpcio-tools==1.71.0
           python -m grpc_tools.protoc -I . --python_out e2e/stuck message.proto
       - name: Run
-        run: bash e2e/stuck/run-mac.sh "$HOME/hostapp/RustDesk.app"
+        run: E2E_CLICK=1 bash e2e/stuck/run-mac.sh "$HOME/hostapp/RustDesk.app"
       - name: Pack
         if: always()
         run: bash e2e/stuck/pack.sh "$HOME/e2e-out" macos

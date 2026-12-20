@@ -84,6 +84,37 @@ def held(ctl, mod, moves, tag, cx, cy):
     time.sleep(0.8)
 
 
+def heldclick(ctl, mod, moves, tag, cx, cy):
+    log(f"== {tag}: {mod} down, {'pointer moves carrying it, ' if moves else ''}{mod} up, then a click without moving")
+    x = cx
+    mouse(ctl, x, cy)
+    time.sleep(0.4)
+    key(ctl, mod, True)
+    time.sleep(0.15)
+    if moves:
+        for _ in range(6):
+            x += 4
+            mouse(ctl, x, cy, mods=[mod])
+            time.sleep(0.03)
+    time.sleep(0.2)
+    key(ctl, mod, False)
+    time.sleep(0.5)
+    state("+500ms after release", KC[mod])
+    log("click (no move)")
+    mouse(ctl, x, cy, typ=1, btn=1)
+    time.sleep(0.08)
+    mouse(ctl, x, cy, typ=2, btn=1)
+    time.sleep(0.5)
+    state("after click", KC[mod])
+    log("move, then click")
+    mouse(ctl, x + 3, cy)
+    time.sleep(0.2)
+    mouse(ctl, x + 3, cy, typ=1, btn=1)
+    time.sleep(0.08)
+    mouse(ctl, x + 3, cy, typ=2, btn=1)
+    time.sleep(0.8)
+
+
 def fkey(ctl, k, tag):
     log(f"== {tag}: tap {k}, then d")
     tap(ctl, k)
@@ -114,6 +145,14 @@ def main():
     mouse(a, cx, cy, typ=1, btn=1)
     mouse(a, cx, cy, typ=2, btn=1)
     time.sleep(1)
+    if os.environ.get("E2E_CLICK"):
+        for i in (1, 2, 3):
+            heldclick(a, "Cmd", True, f"CMDMOVECLICK-{i}", cx, cy)
+            heldclick(a, "Cmd", False, f"CMDCLICK-{i}", cx, cy)
+            heldclick(a, "Shift", True, f"SHIFTMOVECLICK-{i}", cx, cy)
+        log("== end")
+        time.sleep(1)
+        return
     for i in (1, 2, 3):
         held(a, "Cmd", True, f"CMDMOVE-{i}", cx, cy)
         held(a, "Cmd", False, f"CMD-{i}", cx, cy)
