@@ -1694,6 +1694,27 @@ fn release_capslock() {
 #[cfg(not(target_os = "macos"))]
 #[inline]
 fn simulate_(event_type: &EventType) {
+    #[cfg(target_os = "windows")]
+    {
+        let handled = match event_type {
+            EventType::KeyPress(RdevKey::RawKey(RawKey::ScanCode(code))) => {
+                crate::server::interception_win::send_scancode(*code, true)
+            }
+            EventType::KeyRelease(RdevKey::RawKey(RawKey::ScanCode(code))) => {
+                crate::server::interception_win::send_scancode(*code, false)
+            }
+            EventType::KeyPress(RdevKey::RawKey(RawKey::WinVirtualKeycode(vk))) => {
+                crate::server::interception_win::send_vk(*vk, true)
+            }
+            EventType::KeyRelease(RdevKey::RawKey(RawKey::WinVirtualKeycode(vk))) => {
+                crate::server::interception_win::send_vk(*vk, false)
+            }
+            _ => false,
+        };
+        if handled {
+            return;
+        }
+    }
     match rdev::simulate(&event_type) {
         Ok(()) => (),
         Err(_simulate_error) => {
@@ -1825,6 +1846,25 @@ fn sync_modifiers(en: &mut Enigo, key_event: &KeyEvent, _to_release: &mut Vec<Ke
 }
 
 fn process_control_key(en: &mut Enigo, ck: &EnumOrUnknown<ControlKey>, down: bool) {
+    #[cfg(target_os = "windows")]
+    if let Ok(ck_enum) = ck.enum_value() {
+        let scancode = match ck_enum {
+            ControlKey::Control => Some(0x001D),
+            ControlKey::RControl => Some(0xE01D),
+            ControlKey::Alt | ControlKey::Menu => Some(0x0038),
+            ControlKey::RAlt => Some(0xE038),
+            ControlKey::Shift => Some(0x002A),
+            ControlKey::RShift => Some(0x0036),
+            ControlKey::Meta => Some(0xE05B),
+            ControlKey::RWin => Some(0xE05C),
+            _ => None,
+        };
+        if let Some(sc) = scancode {
+            if crate::server::interception_win::send_scancode(sc, down) {
+                return;
+            }
+        }
+    }
     if let Some(key) = control_key_value_to_key(ck.value()) {
         if down {
             en.key_down(key).ok();

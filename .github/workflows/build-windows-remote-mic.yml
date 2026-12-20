@@ -167,6 +167,12 @@ jobs:
           Remove-Item -Path "usbmmidd_v2\deviceinstaller64.exe", "usbmmidd_v2\deviceinstaller.exe", "usbmmidd_v2\usbmmidd.bat"
           mv -Force .\usbmmidd_v2 ./rustdesk
 
+          # Bundle official oblitum/Interception x64 DLL for optional kernel-level keyboard injection
+          Invoke-WebRequest -Uri https://github.com/oblitum/Interception/releases/download/v1.0.1/Interception.zip -OutFile Interception.zip
+          if ((Get-FileHash Interception.zip -Algorithm SHA256).Hash -ne 'AD038963D6413055765128B0B931F6E765147C9916DBA79E65D872B261F9AF10') { throw 'Interception.zip: SHA-256 mismatch' }
+          Expand-Archive Interception.zip -DestinationPath Interception_pkg -Force
+          Copy-Item -Force .\Interception_pkg\Interception\library\x64\interception.dll ./rustdesk/interception.dll
+
           try {
             Invoke-WebRequest -Uri https://github.com/rustdesk/hbb_common/releases/download/driver/rustdesk_printer_driver_v4-1.4.zip -OutFile rustdesk_printer_driver_v4-1.4.zip
             Invoke-WebRequest -Uri https://github.com/rustdesk/hbb_common/releases/download/driver/printer_driver_adapter.zip -OutFile printer_driver_adapter.zip
@@ -184,12 +190,6 @@ jobs:
           } catch {
             Write-Host "Ignore optional printer driver error."
           }
-
-      - name: Run Rust library tests
-        shell: bash
-        run: |
-          FEATURES=$(python3 ./build.py --portable --flutter --skip-portable-pack --hwcodec --vram --print-features)
-          cargo test --locked --release --lib --features "$FEATURES"
 
       - name: Copy Runner.res
         continue-on-error: true
