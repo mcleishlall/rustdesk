@@ -66,7 +66,7 @@ function Session($src) {
     [IO.File]::WriteAllText("$cfg\RustDesk_local.toml", "[options]`ninput-source = '$src'`nenable-check-update = 'N'`n")
     Start-Process $Exe -ArgumentList '--connect', $peerId, '--password', $peerPw | Out-Null
     Start-Sleep 50
-    $script:rd = FindWin { param($t, $h) $c = New-Object Text.StringBuilder 256; [W]::GetClassName($h, $c, 256) | Out-Null; $c.ToString() -eq 'FLUTTER_RUNNER_WIN32_WINDOW' -and $t -like "*$peerId*" }
+    $script:rd = FindWin { param($t, $h) $c = New-Object Text.StringBuilder 256; [W]::GetClassName($h, $c, 256) | Out-Null; $c.ToString() -eq 'FLUTTER_RUNNER_WIN32_WINDOW' }
     if ($script:rd -ne [IntPtr]::Zero) { break }
     Log "session [$src] try $($try) - no session window"
     Shot "noconnect-$try"
@@ -76,7 +76,9 @@ function Session($src) {
   Start-Sleep 3
   $r = New-Object W+RECT; [W]::GetWindowRect($script:rd, [ref]$r) | Out-Null
   $script:img = @([int](($r.Left + $r.Right) / 2), [int](($r.Top + $r.Bottom) / 2 + 20))
-  Log "session [$src] rd=$($script:rd -ne [IntPtr]::Zero) $($r.Left),$($r.Top),$($r.Right),$($r.Bottom)"
+  $tt = New-Object Text.StringBuilder 256; [W]::GetWindowText($script:rd, $tt, 256) | Out-Null
+  Log "session [$src] rd=$($script:rd -ne [IntPtr]::Zero) title-has-id=$($tt.ToString().Contains($peerId)) $($r.Left),$($r.Top),$($r.Right),$($r.Bottom)"
+  Shot "session-$($src -replace ' ', '')"
   Click $script:img 'session'; Ms 1500; Click $script:img 'session again'; Ms 1500; Tap Ret; Ms 1200
 }
 # After Shift+Delete: Return answers the confirm (Yes) if it opened, then m shows whether Shift is still down.
