@@ -411,9 +411,43 @@ mod cpal_impl {
         // for the new scheduling risk, whose audible impact on Win7 is unmeasured.
         // https://learn.microsoft.com/en-us/windows/win32/coreaudio/loopback-recording
         // https://learn.microsoft.com/en-us/windows/win32/coreaudio/capturesharedeventdriven
-        let device = HOST
+        let mut device = HOST
             .default_output_device()
             .with_context(|| "Failed to get default output device for loopback")?;
+        if crate::common::is_remote_mic_mode() {
+            let def_name = device.name().unwrap_or_default();
+            let configured = crate::common::get_remote_mic_output_device();
+            let is_remote_mic_target = |name: &str| -> bool {
+                let lower = name.to_lowercase();
+                if lower.contains("cable input") {
+                    return true;
+                }
+                let trimmed = configured.trim();
+                !trimmed.is_empty()
+                    && (name == trimmed || lower.contains(&trimmed.to_lowercase()))
+            };
+            if is_remote_mic_target(&def_name) {
+                log::info!(
+                    "Default output device \"{}\" is the remote-mic virtual device; selecting another device for loopback to prevent echo",
+                    def_name
+                );
+                let mut alt = None;
+                if let Ok(devices) = HOST.output_devices() {
+                    for d in devices {
+                        if let Ok(n) = d.name() {
+                            if !is_remote_mic_target(&n) && d.default_output_config().is_ok() {
+                                alt = Some(d);
+                                break;
+                            }
+                        }
+                    }
+                }
+                match alt {
+                    Some(d) => device = d,
+                    None => bail!("Skipping loopback on remote-mic virtual device \"{}\" to prevent echo", def_name),
+                }
+            }
+        }
         log::info!(
             "Default output device: {}",
             device.name().unwrap_or("".to_owned())

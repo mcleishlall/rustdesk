@@ -297,6 +297,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("login-wayland-drm-tip", "To access the Wayland login screen, try DRM screen capture or switch it to X11."),
         ("unicode-input-tip", "Capture Unicode text sent by tools such as KeePassXC Auto-Type. Requires input source 1."),
         ("Remote Microphone Mode", "Remote Microphone Mode"),
+        ("Remote Microphone", "Remote Microphone"),
         ("Enable remote microphone mode (auto-accept voice call and route to virtual mic)", "Enable remote microphone mode (auto-accept voice call and route to virtual mic)"),
         ("Remote Microphone Output Device", "Remote microphone output device (virtual audio cable)"),
         ("Auto (VB-Cable / Default)", "Auto (VB-Cable / Default)"),

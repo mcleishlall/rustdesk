@@ -830,12 +830,18 @@ class _GeneralState extends State<_General> {
           values.add(selected);
         }
         return StatefulBuilder(builder: (context, setLocalState) {
-          final enabled = mainGetBoolOptionSync(kOptionAllowRemoteMicMode);
+          bool isRemoteMicEnabled() =>
+              bind.mainGetOptionSync(key: kOptionAllowRemoteMicMode) != 'N';
+          final enabled = isRemoteMicEnabled();
           return _Card(title: 'Remote Microphone Mode', children: [
             _OptionCheckBox(
               context,
               'Enable remote microphone mode (auto-accept voice call and route to virtual mic)',
               kOptionAllowRemoteMicMode,
+              optGetter: isRemoteMicEnabled,
+              optSetter: (k, v) async {
+                await bind.mainSetOption(key: k, value: v ? 'Y' : 'N');
+              },
               update: (_) => setLocalState(() {}),
             ),
             Text(

@@ -349,6 +349,21 @@ class FfiModel with ChangeNotifier {
         setConnectionType(peerId, evt['secure'] == 'true',
             evt['direct'] == 'true', evt['stream_type'] ?? '');
         resetRestartReconnectState();
+        if (!isWeb &&
+            !isIOS &&
+            parent.target?.connType == ConnType.defaultConn &&
+            bind.mainGetBuildinOption(key: kOptionHideToolbarVoiceCall) !=
+                'Y' &&
+            mainGetLocalBoolOptionSync(kOptionEnableAutoRemoteMic)) {
+          Future.delayed(const Duration(milliseconds: 400), () {
+            final ffi = parent.target;
+            if (ffi == null) return;
+            if (ffi.chatModel.voiceCallStatus.value ==
+                VoiceCallStatus.notStarted) {
+              bind.sessionRequestVoiceCall(sessionId: sessionId);
+            }
+          });
+        }
       } else if (name == 'switch_display') {
         // switch display is kept for backward compatibility
         handleSwitchDisplay(evt, sessionId, peerId);

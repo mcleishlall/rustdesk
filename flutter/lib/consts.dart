@@ -201,6 +201,7 @@ const String kOptionEnableShowTerminalExtraKeys = "enable-show-terminal-extra-ke
 const String kOptionShowTerminalCtrlKeys = "show-terminal-extra-ctrl-keys";
 const String kOptionAllowRemoteMicMode = "allow-remote-mic-mode";
 const String kOptionRemoteMicOutputDevice = "remote-mic-output-device";
+const String kOptionEnableAutoRemoteMic = "enable-auto-remote-mic";
 
 // network options
 const String kOptionAllowWebSocket = "allow-websocket";
@@ -308,7 +309,7 @@ const double kDesktopFileTransferRowHeight = 30.0;
 const double kDesktopFileTransferHeaderHeight = 25.0;
 
 const double kMinFps = 5;
-const double kDefaultFps = 30;
+const double kDefaultFps = 60;
 const double kMaxFps = 120;
 
 const double kMinQuality = 10;

@@ -370,7 +370,12 @@ pub const OPTION_REMOTE_MIC_OUTPUT_DEVICE: &str = "remote-mic-output-device";
 #[inline]
 pub fn is_remote_mic_mode() -> bool {
     let v = Config::get_option(OPTION_ALLOW_REMOTE_MIC_MODE);
-    config::option2bool(OPTION_ALLOW_REMOTE_MIC_MODE, &v)
+    // Default ON in this custom build; explicit "N" disables it.
+    if v.is_empty() {
+        true
+    } else {
+        v == "Y"
+    }
 }
 
 #[inline]
@@ -1378,16 +1383,6 @@ pub fn get_webrtc_enabled() -> bool {
 
 pub fn get_local_option(key: &str) -> String {
     let v = LocalConfig::get_option(key);
-    if key == keys::OPTION_ENABLE_UDP_PUNCH
-        || key == keys::OPTION_ENABLE_IPV6_PUNCH
-        || key == keys::OPTION_ENABLE_WEBRTC
-    {
-        if v.is_empty() {
-            if !is_public(&Config::get_rendezvous_server()) {
-                return "N".to_owned();
-            }
-        }
-    }
     if key == "lang" && (v == "pt" || v == "br") {
         return "pt-br".to_owned();
     }

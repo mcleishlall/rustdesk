@@ -671,17 +671,64 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                           futureBuilder(
                               future: gFFI.invokeMethod(
                                   "get_value", "KEY_IS_SUPPORT_VOICE_CALL"),
-                              hasData: (isSupportVoiceCall) => IconButton(
-                                    color: Colors.white,
-                                    icon: isAndroid && isSupportVoiceCall
-                                        ? SvgPicture.asset('assets/chat.svg',
-                                            colorFilter: ColorFilter.mode(
-                                                Colors.white, BlendMode.srcIn))
-                                        : Icon(Icons.message),
-                                    onPressed: () =>
-                                        isAndroid && isSupportVoiceCall
-                                            ? showChatOptions(widget.id)
-                                            : onPressedTextChat(widget.id),
+                              hasData: (isSupportVoiceCall) => Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (isAndroid &&
+                                          isSupportVoiceCall &&
+                                          bind.mainGetBuildinOption(
+                                                  key:
+                                                      kOptionHideToolbarVoiceCall) !=
+                                              'Y')
+                                        Obx(() {
+                                          final status = gFFI
+                                              .chatModel.voiceCallStatus.value;
+                                          final isActive = status ==
+                                                  VoiceCallStatus.connected ||
+                                              status ==
+                                                  VoiceCallStatus
+                                                      .waitingForResponse;
+                                          return IconButton(
+                                            tooltip:
+                                                translate('Remote Microphone'),
+                                            color: isActive
+                                                ? Colors.lightGreenAccent
+                                                : Colors.white,
+                                            icon: Icon(isActive
+                                                ? Icons.mic
+                                                : Icons.mic_off),
+                                            onPressed: () async {
+                                              if (isActive) {
+                                                await mainSetLocalBoolOption(
+                                                    kOptionEnableAutoRemoteMic,
+                                                    false);
+                                                bind.sessionCloseVoiceCall(
+                                                    sessionId: sessionId);
+                                              } else {
+                                                await mainSetLocalBoolOption(
+                                                    kOptionEnableAutoRemoteMic,
+                                                    true);
+                                                bind.sessionRequestVoiceCall(
+                                                    sessionId: sessionId);
+                                              }
+                                            },
+                                          );
+                                        }),
+                                      IconButton(
+                                        color: Colors.white,
+                                        icon: isAndroid && isSupportVoiceCall
+                                            ? SvgPicture.asset(
+                                                'assets/chat.svg',
+                                                colorFilter: ColorFilter.mode(
+                                                    Colors.white,
+                                                    BlendMode.srcIn))
+                                            : Icon(Icons.message),
+                                        onPressed: () =>
+                                            isAndroid && isSupportVoiceCall
+                                                ? showChatOptions(widget.id)
+                                                : onPressedTextChat(widget.id),
+                                      ),
+                                    ],
                                   ))
                         ]) +
                   [

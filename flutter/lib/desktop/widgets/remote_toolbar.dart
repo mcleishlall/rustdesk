@@ -852,6 +852,12 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
       toolbarItems.add(_KeyboardMenu(id: widget.id, ffi: widget.ffi));
     }
     toolbarItems.add(_ChatMenu(id: widget.id, ffi: widget.ffi));
+    if (!isWeb &&
+        !isIOS &&
+        widget.ffi.connType == ConnType.defaultConn &&
+        bind.mainGetBuildinOption(key: kOptionHideToolbarVoiceCall) != 'Y') {
+      toolbarItems.add(_RemoteMicMenu(id: widget.id, ffi: widget.ffi));
+    }
     if (!isWeb) {
       toolbarItems.add(_VoiceCallMenu(id: widget.id, ffi: widget.ffi));
     }
@@ -2894,6 +2900,44 @@ class _ChatMenuState extends State<_ChatMenu> {
       onPressed: () =>
           bind.sessionRequestVoiceCall(sessionId: widget.ffi.sessionId),
     );
+  }
+}
+
+class _RemoteMicMenu extends StatelessWidget {
+  final String id;
+  final FFI ffi;
+  const _RemoteMicMenu({
+    Key? key,
+    required this.id,
+    required this.ffi,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final status = ffi.chatModel.voiceCallStatus.value;
+      final isActive = status == VoiceCallStatus.connected ||
+          status == VoiceCallStatus.waitingForResponse;
+      return _IconMenuButton(
+        tooltip: 'Remote Microphone',
+        icon: Icon(
+          isActive ? Icons.mic : Icons.mic_off,
+          color: Colors.white,
+          size: 18,
+        ),
+        color: isActive ? Colors.green.shade600 : Colors.grey.shade700,
+        hoverColor: isActive ? Colors.green.shade700 : Colors.grey.shade600,
+        onPressed: () async {
+          if (isActive) {
+            await mainSetLocalBoolOption(kOptionEnableAutoRemoteMic, false);
+            bind.sessionCloseVoiceCall(sessionId: ffi.sessionId);
+          } else {
+            await mainSetLocalBoolOption(kOptionEnableAutoRemoteMic, true);
+            bind.sessionRequestVoiceCall(sessionId: ffi.sessionId);
+          }
+        },
+      );
+    });
   }
 }
 

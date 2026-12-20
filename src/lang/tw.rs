@@ -835,6 +835,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("unicode-input-tip", "擷取 KeePassXC 自動輸入等工具傳送的 Unicode 文字。需要使用輸入來源 1。"),
         ("Remote terminal access requires an active desktop session", "若要存取遠端終端機，必須有作用中的桌面工作階段"),
         ("Remote Microphone Mode", "遠端麥克風模式"),
+        ("Remote Microphone", "遠端麥克風"),
         ("Enable remote microphone mode (auto-accept voice call and route to virtual mic)", "開啟遠端麥克風模式（自動接聽語音通話並路由至虛擬麥克風）"),
         ("Remote Microphone Output Device", "遠端麥克風輸出裝置（虛擬音效卡）"),
         ("Auto (VB-Cable / Default)", "自動偵測（VB-Cable / 預設裝置）"),
