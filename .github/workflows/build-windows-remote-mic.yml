@@ -128,7 +128,11 @@ jobs:
           cp .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff $(dirname $(dirname $(which flutter)))
           cd $(dirname $(dirname $(which flutter)))
           if [[ "3.24.5" == ${{ env.FLUTTER_VERSION }} ]]; then
-            git apply flutter_3.24.4_dropdown_menu_enableFilter.diff
+            if git apply --reverse --check flutter_3.24.4_dropdown_menu_enableFilter.diff 2>/dev/null; then
+              echo "Flutter patch already applied (restored from cache)"
+            else
+              git apply flutter_3.24.4_dropdown_menu_enableFilter.diff
+            fi
           fi
 
       - name: Get Flutter packages (lockfile enforced)
