@@ -32,7 +32,7 @@ func names(_ f: NSEvent.ModifierFlags) -> String {
 func state() -> String {
     let hid = CGEventSource.flagsState(.hidSystemState).rawValue
     let comb = CGEventSource.flagsState(.combinedSessionState).rawValue
-    return String(format: "hid=0x%llx comb=0x%llx", hid, comb)
+    return String(format: "hid=0x%llx comb=0x%llx", hid, comb) + " ns=\(names(NSEvent.modifierFlags))"
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {

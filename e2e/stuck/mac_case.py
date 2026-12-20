@@ -27,7 +27,7 @@ cg.CGDisplayPixelsWide.restype = ctypes.c_size_t
 cg.CGDisplayPixelsWide.argtypes = [ctypes.c_uint32]
 cg.CGDisplayPixelsHigh.restype = ctypes.c_size_t
 cg.CGDisplayPixelsHigh.argtypes = [ctypes.c_uint32]
-KC = {"Cmd": 0x37, "Shift": 0x38, "A": 0x00, "D": 0x02, "F4": 0x76, "Home": 0x73}
+KC = {"Cmd": 0x37, "Shift": 0x38, "A": 0x00, "D": 0x02, "F4": 0x76, "Home": 0x73, "Space": 0x31, "Esc": 0x35}
 CK = {"Cmd": pb.ControlKey.Value("Meta"), "Shift": pb.ControlKey.Value("Shift")}
 
 
@@ -128,6 +128,34 @@ def fkey(ctl, k, tag):
     time.sleep(0.8)
 
 
+def heldspace(ctl, moves, tag, cx, cy):
+    log(f"== {tag}: Cmd down, {'pointer moves carrying it, ' if moves else ''}Cmd up, wait 2 s, then Space")
+    x = cx
+    mouse(ctl, x, cy)
+    time.sleep(0.4)
+    key(ctl, "Cmd", True)
+    time.sleep(0.15)
+    if moves:
+        for _ in range(6):
+            x += 4
+            mouse(ctl, x, cy, mods=["Cmd"])
+            time.sleep(0.03)
+    time.sleep(0.2)
+    key(ctl, "Cmd", False)
+    time.sleep(2)
+    state("+2s after release", KC["Cmd"])
+    log("tap Space")
+    tap(ctl, "Space")
+    time.sleep(2.5)
+    state("after Space", KC["Cmd"])
+    log("Esc, then click to refocus")
+    tap(ctl, "Esc")
+    time.sleep(0.5)
+    mouse(ctl, x, cy, typ=1, btn=1)
+    mouse(ctl, x, cy, typ=2, btn=1)
+    time.sleep(1.5)
+
+
 def main():
     cm = C.FakeCm()
     if not cm.ready.wait(10):
@@ -145,6 +173,26 @@ def main():
     mouse(a, cx, cy, typ=1, btn=1)
     mouse(a, cx, cy, typ=2, btn=1)
     time.sleep(1)
+    if os.environ.get("E2E_SPACE"):
+        log("== SPOTLIGHT positive control: Cmd held while Space is tapped")
+        key(a, "Cmd", True)
+        time.sleep(0.15)
+        tap(a, "Space")
+        time.sleep(0.15)
+        key(a, "Cmd", False)
+        time.sleep(2.5)
+        log("Esc, then click to refocus")
+        tap(a, "Esc")
+        time.sleep(0.5)
+        mouse(a, cx, cy, typ=1, btn=1)
+        mouse(a, cx, cy, typ=2, btn=1)
+        time.sleep(1.5)
+        for i in (1, 2, 3):
+            heldspace(a, True, f"CMDMOVESPACE-{i}", cx, cy)
+            heldspace(a, False, f"CMDSPACE-{i}", cx, cy)
+        log("== end")
+        time.sleep(1)
+        return
     if os.environ.get("E2E_CLICK"):
         for i in (1, 2, 3):
             heldclick(a, "Cmd", True, f"CMDMOVECLICK-{i}", cx, cy)
