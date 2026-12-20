@@ -2159,6 +2159,8 @@ pub struct AudioHandler {
     playback_status: Arc<audio_playback::AudioPlaybackStatus>,
     #[cfg(target_os = "windows")]
     playback_recovery: audio_playback_recovery::PlaybackRecovery,
+    #[cfg(not(target_os = "linux"))]
+    output_device: Option<String>,
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -2374,15 +2376,48 @@ impl AudioHandler {
         Ok(())
     }
 
+    #[cfg(not(target_os = "linux"))]
+    fn resolve_output_device(&self) -> ResultType<Device> {
+        if let Some(target) = self
+            .output_device
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            let mut partial_match: Option<Device> = None;
+            if let Ok(devices) = AUDIO_HOST.output_devices() {
+                let target_lower = target.to_lowercase();
+                for d in devices {
+                    if let Ok(name) = d.name() {
+                        if name == target {
+                            return Ok(d);
+                        }
+                        if partial_match.is_none()
+                            && name.to_lowercase().contains(&target_lower)
+                        {
+                            partial_match = Some(d);
+                        }
+                    }
+                }
+            }
+            if let Some(d) = partial_match {
+                return Ok(d);
+            }
+            bail!("Configured audio output device \"{}\" not found", target);
+        }
+        AUDIO_HOST
+            .default_output_device()
+            .with_context(|| "Failed to get default output device")
+    }
+
     /// Start the audio playback.
     #[cfg(not(target_os = "linux"))]
     fn start_audio(&mut self, format0: AudioFormat) -> ResultType<()> {
-        let device = AUDIO_HOST
-            .default_output_device()
-            .with_context(|| "Failed to get default output device")?;
+        let device = self.resolve_output_device()?;
         log::info!(
-            "Using default output device: \"{}\"",
-            device.name().unwrap_or("".to_owned())
+            "Using output device: \"{}\" (configured: {:?})",
+            device.name().unwrap_or("".to_owned()),
+            self.output_device
         );
         let config = device.default_output_config().map_err(|e| anyhow!(e))?;
         let sample_format = config.sample_format();
@@ -2458,6 +2493,10 @@ impl AudioHandler {
                 let buffer = vec![0.; f.sample_rate as usize * f.channels as usize];
                 #[cfg(not(target_os = "linux"))]
                 let mut previous = std::mem::take(self);
+                #[cfg(not(target_os = "linux"))]
+                {
+                    self.output_device = previous.output_device.clone();
+                }
                 #[cfg(target_os = "windows")]
                 self.prepare_playback(&f);
                 self.audio_decoder = Some((d, buffer));
@@ -2493,7 +2532,13 @@ impl AudioHandler {
                     "Failed to replace audio playback stream; keeping the existing compatible stream: {error:#}"
                 );
             } else {
+                #[cfg(not(target_os = "linux"))]
+                let output_device = self.output_device.clone();
                 *self = Self::default();
+                #[cfg(not(target_os = "linux"))]
+                {
+                    self.output_device = output_device;
+                }
                 log::error!("Failed to start audio playback: {error:#}");
             }
         }
@@ -4148,9 +4193,20 @@ pub fn start_video_thread<F, T>(
 /// Start an audio thread
 /// Return a audio [`MediaSender`]
 pub fn start_audio_thread() -> MediaSender {
+    start_audio_thread_with_output(None)
+}
+
+/// Start an audio thread targeting a specific output device (or system default when `None`).
+pub fn start_audio_thread_with_output(output_device: Option<String>) -> MediaSender {
     let (audio_sender, audio_receiver) = mpsc::channel::<MediaData>();
     std::thread::spawn(move || {
         let mut audio_handler = AudioHandler::default();
+        #[cfg(not(target_os = "linux"))]
+        {
+            audio_handler.output_device = output_device;
+        }
+        #[cfg(target_os = "linux")]
+        let _ = output_device;
         loop {
             #[cfg(target_os = "windows")]
             let received = audio_handler.receive_audio(&audio_receiver);

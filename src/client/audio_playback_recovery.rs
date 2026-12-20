@@ -55,7 +55,9 @@ impl AudioHandler {
         self.audio_stream = None;
         self.playback_recovery.report_pending();
         self.playback_status.report_errors();
+        let output_device = self.output_device.clone();
         let recovery = std::mem::take(self).playback_recovery;
+        self.output_device = output_device;
         self.playback_recovery.format = recovery.format;
         self.playback_recovery.retry_at = recovery.retry_at;
         self.playback_recovery.restart_not_before = recovery.restart_not_before;

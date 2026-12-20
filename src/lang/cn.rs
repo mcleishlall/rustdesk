@@ -834,5 +834,10 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Enable Unicode input", "启用 Unicode 输入"),
         ("unicode-input-tip", "捕获 KeePassXC 自动输入等工具发送的 Unicode 文本。需要使用输入源 1。"),
         ("Remote terminal access requires an active desktop session", "访问远程终端需要一个活动的桌面会话"),
+        ("Remote Microphone Mode", "远程麦克风模式"),
+        ("Enable remote microphone mode (auto-accept voice call and route to virtual mic)", "开启远程麦克风模式（自动接听语音通话并路由到虚拟麦克风）"),
+        ("Remote Microphone Output Device", "远程麦克风输出设备（虚拟声卡）"),
+        ("Auto (VB-Cable / Default)", "自动检测（VB-Cable / 默认设备）"),
+        ("remote_mic_mode_tip", "开启后，主控端点击“语音通话”将自动单向接通，并把远程语音写入下方虚拟播放设备（如 CABLE Input），供本机语音输入法通过对应虚拟麦克风（如 CABLE Output）实时收音打字。"),
     ].iter().cloned().collect();
 }

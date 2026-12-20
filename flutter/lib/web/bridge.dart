@@ -790,6 +790,10 @@ class RustdeskImpl {
     throw UnimplementedError("mainGetSoundInputs");
   }
 
+  Future<List<String>> mainGetSoundOutputs({dynamic hint}) {
+    throw UnimplementedError("mainGetSoundOutputs");
+  }
+
   Future<String?> mainGetDefaultSoundInput({dynamic hint}) {
     throw UnimplementedError("mainGetDefaultSoundInput");
   }

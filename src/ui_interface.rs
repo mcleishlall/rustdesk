@@ -422,6 +422,43 @@ pub fn get_sound_inputs() -> Vec<String> {
 }
 
 #[inline]
+#[cfg(feature = "flutter")]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub fn get_sound_outputs() -> Vec<String> {
+    #[allow(unused_mut)]
+    let mut a = Vec::new();
+    #[cfg(not(target_os = "linux"))]
+    {
+        fn get_sound_outputs_() -> Vec<String> {
+            let mut out = Vec::new();
+            use cpal::traits::{DeviceTrait, HostTrait};
+            let host = cpal::default_host();
+            if let Ok(devices) = host.output_devices() {
+                for device in devices {
+                    if device.default_output_config().is_err() {
+                        continue;
+                    }
+                    if let Ok(name) = device.name() {
+                        out.push(name);
+                    }
+                }
+            }
+            out
+        }
+
+        let outputs = Arc::new(Mutex::new(Vec::new()));
+        let cloned = outputs.clone();
+        std::thread::spawn(move || *cloned.lock().unwrap() = get_sound_outputs_())
+            .join()
+            .ok();
+        for name in outputs.lock().unwrap().drain(..) {
+            a.push(name);
+        }
+    }
+    a
+}
+
+#[inline]
 pub fn set_options(m: HashMap<String, String>) {
     hbb_common::allow_err!(try_set_options(m));
 }

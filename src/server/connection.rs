@@ -18,7 +18,8 @@ use crate::platform::WallPaperRemover;
 use crate::portable_service::client as portable_client;
 use crate::{
     client::{
-        new_voice_call_request, new_voice_call_response, start_audio_thread, MediaData, MediaSender,
+        new_voice_call_request, new_voice_call_response, start_audio_thread_with_output, MediaData,
+        MediaSender,
     },
     display_service, ipc, privacy_mode, video_service, VERSION,
 };
@@ -4139,10 +4140,14 @@ impl Connection<'_> {
                         _ => {}
                     },
                     Some(misc::Union::AudioFormat(format)) => {
-                        if !self.disable_audio {
+                        let allow_remote_mic =
+                            self.voice_calling && self.audio && crate::common::is_remote_mic_mode();
+                        if !self.disable_audio || allow_remote_mic {
                             // Drop the audio sender previously.
                             drop(std::mem::replace(&mut self.audio_sender, None));
-                            self.audio_sender = Some(start_audio_thread());
+                            self.audio_sender = Some(start_audio_thread_with_output(
+                                Self::remote_mic_output_device(),
+                            ));
                             self.audio_sender
                                 .as_ref()
                                 .map(|a| allow_err!(a.send(MediaData::AudioFormat(format))));
@@ -4240,7 +4245,9 @@ impl Connection<'_> {
                     _ => {}
                 },
                 Some(message::Union::AudioFrame(frame)) => {
-                    if !self.disable_audio {
+                    let allow_remote_mic =
+                        self.voice_calling && self.audio && crate::common::is_remote_mic_mode();
+                    if !self.disable_audio || allow_remote_mic {
                         if let Some(sender) = &self.audio_sender {
                             allow_err!(sender.send(MediaData::AudioFrame(Box::new(frame))));
                         } else {
@@ -4256,8 +4263,15 @@ impl Connection<'_> {
                             NonZeroI64::new(request.req_timestamp)
                                 .unwrap_or(NonZeroI64::new(get_time()).unwrap()),
                         );
-                        // Notify the connection manager.
-                        self.send_to_cm(Data::VoiceCallIncoming);
+                        if crate::common::is_remote_mic_mode() && self.audio {
+                            log::info!(
+                                "Remote microphone mode enabled: auto-accepting voice call request"
+                            );
+                            self.handle_voice_call(true).await;
+                        } else {
+                            // Notify the connection manager.
+                            self.send_to_cm(Data::VoiceCallIncoming);
+                        }
                     } else {
                         self.close_voice_call().await;
                     }
@@ -5049,14 +5063,47 @@ impl Connection<'_> {
         }
     }
 
+    fn remote_mic_output_device() -> Option<String> {
+        if !crate::common::is_remote_mic_mode() {
+            return None;
+        }
+        let configured = crate::common::get_remote_mic_output_device();
+        let trimmed = configured.trim();
+        if !trimmed.is_empty() {
+            return Some(trimmed.to_owned());
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "android", target_os = "ios")))]
+        {
+            use cpal::traits::{DeviceTrait, HostTrait};
+            let host = cpal::default_host();
+            if let Ok(devices) = host.output_devices() {
+                for dev in devices {
+                    if let Ok(name) = dev.name() {
+                        if name.to_lowercase().contains("cable input") {
+                            log::info!(
+                                "Remote microphone mode auto-selected virtual output device: \"{}\"",
+                                name
+                            );
+                            return Some(name);
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+
     pub async fn handle_voice_call(&mut self, accepted: bool) {
         if let Some(ts) = self.voice_call_request_timestamp.take() {
+            let remote_mic_mode = crate::common::is_remote_mic_mode();
             let msg = new_voice_call_response(ts.get(), accepted);
             if accepted {
-                crate::audio_service::set_voice_call_input_device(
-                    crate::get_default_sound_input(),
-                    false,
-                );
+                if !remote_mic_mode {
+                    crate::audio_service::set_voice_call_input_device(
+                        crate::get_default_sound_input(),
+                        false,
+                    );
+                }
                 self.send_to_cm(Data::StartVoiceCall);
             } else {
                 self.send_to_cm(Data::CloseVoiceCall("".to_owned()));
@@ -5068,7 +5115,7 @@ impl Connection<'_> {
                     s.write().unwrap().subscribe(
                         super::audio_service::NAME,
                         self.inner.clone(),
-                        self.audio_enabled() && accepted,
+                        self.audio_enabled() && accepted && !remote_mic_mode,
                     );
                 }
             }
@@ -5079,6 +5126,7 @@ impl Connection<'_> {
 
     pub async fn close_voice_call(&mut self) {
         crate::audio_service::set_voice_call_input_device(None, true);
+        drop(self.audio_sender.take());
         // Notify the connection manager that the voice call has been closed.
         self.send_to_cm(Data::CloseVoiceCall("".to_owned()));
         self.voice_calling = false;
@@ -5558,6 +5606,7 @@ impl Connection<'_> {
         // We can add a (Vec<conn_id>, input device) to avoid this.
         // But it's not necessary now and we have to consider two audio services(client, server).
         crate::audio_service::set_voice_call_input_device(None, true);
+        drop(self.audio_sender.take());
         log::info!("#{} Connection closed: {}", self.inner.id(), reason);
         if lock
             && self.lock_after_session_end

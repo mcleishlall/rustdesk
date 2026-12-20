@@ -420,6 +420,7 @@ class _GeneralState extends State<_General> {
         _Card(title: 'Language', children: [language()]),
         if (!isWeb) hwcodec(),
         if (!isWeb) audio(context),
+        if (!isWeb && !isLinux) remoteMicrophone(context),
         if (!isWeb) record(context),
         if (!isWeb) WaylandCard(),
         other(),
@@ -801,6 +802,68 @@ class _GeneralState extends State<_General> {
     }
 
     return AudioInput(builder: builder, isCm: false, isVoiceCall: false);
+  }
+
+  Widget remoteMicrophone(BuildContext context) {
+    if (bind.isOutgoingOnly()) {
+      return const Offstage();
+    }
+    return futureBuilder(
+      future: () async {
+        final outputs = (await bind.mainGetSoundOutputs()).toSet().toList();
+        final current =
+            await bind.mainGetOption(key: kOptionRemoteMicOutputDevice);
+        return {
+          'outputs': outputs,
+          'current': current,
+        };
+      }(),
+      hasData: (data) {
+        final map = data as Map<String, dynamic>;
+        final outputs = List<String>.from(map['outputs'] as List);
+        var selected = (map['current'] as String?) ?? '';
+        final autoLabel = translate('Auto (VB-Cable / Default)');
+        final keys = <String>['', ...outputs];
+        final values = <String>[autoLabel, ...outputs];
+        if (selected.isNotEmpty && !keys.contains(selected)) {
+          keys.add(selected);
+          values.add(selected);
+        }
+        return StatefulBuilder(builder: (context, setLocalState) {
+          final enabled = mainGetBoolOptionSync(kOptionAllowRemoteMicMode);
+          return _Card(title: 'Remote Microphone Mode', children: [
+            _OptionCheckBox(
+              context,
+              'Enable remote microphone mode (auto-accept voice call and route to virtual mic)',
+              kOptionAllowRemoteMicMode,
+              update: (_) => setLocalState(() {}),
+            ),
+            Text(
+              translate('remote_mic_mode_tip'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ).marginOnly(left: _kContentHMargin, top: 4, bottom: 10),
+            Text(
+              '${translate('Remote Microphone Output Device')}:',
+              style: TextStyle(color: disabledTextColor(context, enabled)),
+            ).marginOnly(left: _kContentHMargin, bottom: 6),
+            ComboBox(
+              keys: keys,
+              values: values,
+              initialKey: selected,
+              enabled: enabled,
+              onChanged: (key) async {
+                selected = key;
+                await bind.mainSetOption(
+                  key: kOptionRemoteMicOutputDevice,
+                  value: key,
+                );
+                setLocalState(() {});
+              },
+            ).marginOnly(left: _kContentHMargin),
+          ]);
+        });
+      },
+    );
   }
 
   Widget record(BuildContext context) {

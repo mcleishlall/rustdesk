@@ -363,6 +363,21 @@ pub fn valid_for_numlock(evt: &KeyEvent) -> bool {
     }
 }
 
+/// Option keys for host-side remote microphone mode (routing incoming voice call audio to a virtual mic playback device).
+pub const OPTION_ALLOW_REMOTE_MIC_MODE: &str = "allow-remote-mic-mode";
+pub const OPTION_REMOTE_MIC_OUTPUT_DEVICE: &str = "remote-mic-output-device";
+
+#[inline]
+pub fn is_remote_mic_mode() -> bool {
+    let v = Config::get_option(OPTION_ALLOW_REMOTE_MIC_MODE);
+    config::option2bool(OPTION_ALLOW_REMOTE_MIC_MODE, &v)
+}
+
+#[inline]
+pub fn get_remote_mic_output_device() -> String {
+    Config::get_option(OPTION_REMOTE_MIC_OUTPUT_DEVICE)
+}
+
 /// Set sound input device.
 pub fn set_sound_input(device: String) {
     let prior_device = get_option("audio-input".to_owned());

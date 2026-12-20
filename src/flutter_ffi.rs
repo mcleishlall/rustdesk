@@ -996,6 +996,13 @@ pub fn main_get_sound_inputs() -> Vec<String> {
     vec![String::from("")]
 }
 
+pub fn main_get_sound_outputs() -> Vec<String> {
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    return get_sound_outputs();
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    vec![String::from("")]
+}
+
 pub fn main_get_login_device_info() -> SyncReturn<String> {
     SyncReturn(get_login_device_info_json())
 }
