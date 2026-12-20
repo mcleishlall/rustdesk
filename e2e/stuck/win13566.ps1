@@ -75,9 +75,28 @@ function Session($src) {
   Log "session [$src] rd=$($script:rd -ne [IntPtr]::Zero) $($r.Left),$($r.Top),$($r.Right),$($r.Bottom)"
   Click $script:img 'session'; Ms 2000; Tap Ret; Ms 1200
 }
+# Scan code only (KEYEVENTF_SCANCODE): Windows assigns the virtual key from the layout, as for a keyboard.
+function SC($scan, $ext, $up, $what) { $f = 0x0008; if ($ext) { $f = $f -bor 1 }; if ($up) { $f = $f -bor 2 }; [W]::keybd_event(0, $scan, $f, [UIntPtr]::Zero); Log "sc $what" }
+$monExe = Join-Path $env:RUNNER_TEMP 'keymon.exe'
+Add-Type -TypeDefinition (Get-Content -Raw "$PSScriptRoot\keymon.cs") -ReferencedAssemblies System.Windows.Forms -OutputAssembly $monExe -OutputType WindowsApplication
 function After() { Ms 900; Log 'type m'; Tap M; Ms 1200; Tap Ret; Ms 1000 }
 foreach ($src in 'Input source 1', 'Input source 2') {
   Session $src
+  $tag = $src -replace ' ', ''
+  $stop = Join-Path $env:RUNNER_TEMP "keymon-$tag.stop"
+  Start-Process $monExe -ArgumentList "$Out\keymon-$tag.txt", $stop | Out-Null
+  Start-Sleep 2
+  Log "keymon start tick $([Environment]::TickCount)"
+  foreach ($i in 1, 2) {
+    Log "== RDFS right Shift+Delete, fake shifts, scan codes only [$src r$i]"
+    SC 0x36 $false $false 'RShift down'; Ms 150; SC 0x36 $true $true 'fake RShift up (E0 B6)'; Ms 20; SC 0x53 $true $false 'Del down'; Ms 90; SC 0x53 $true $true 'Del up'; Ms 20; SC 0x36 $true $false 'fake RShift down (E0 36)'; Ms 150; SC 0x36 $false $true 'RShift up'; After
+    Log "== LDFS left Shift+Delete, fake shifts, scan codes only [$src r$i]"
+    SC 0x2A $false $false 'LShift down'; Ms 150; SC 0x2A $true $true 'fake LShift up (E0 AA)'; Ms 20; SC 0x53 $true $false 'Del down'; Ms 90; SC 0x53 $true $true 'Del up'; Ms 20; SC 0x2A $true $false 'fake LShift down (E0 2A)'; Ms 150; SC 0x2A $false $true 'LShift up'; After
+    Log "== NLS Delete alone with Num Lock on (fake LShift around it), scan codes only [$src r$i]"
+    SC 0x2A $true $false 'fake LShift down (E0 2A)'; Ms 20; SC 0x53 $true $false 'Del down'; Ms 90; SC 0x53 $true $true 'Del up'; Ms 20; SC 0x2A $true $true 'fake LShift up (E0 AA)'; After
+  }
+  New-Item -ItemType File $stop | Out-Null
+  Start-Sleep 2
   Shot "session-$($src -replace ' ', '')"
   foreach ($i in 1, 2) {
     Log "== RDF right Shift+Delete, fake shifts around Delete [$src r$i]"
