@@ -78,7 +78,8 @@ function Session($src) {
 # Scan code only (KEYEVENTF_SCANCODE): Windows assigns the virtual key from the layout, as for a keyboard.
 function SC($scan, $ext, $up, $what) { $f = 0x0008; if ($ext) { $f = $f -bor 1 }; if ($up) { $f = $f -bor 2 }; [W]::keybd_event(0, $scan, $f, [UIntPtr]::Zero); Log "sc $what" }
 $monExe = Join-Path $env:RUNNER_TEMP 'keymon.exe'
-Add-Type -TypeDefinition (Get-Content -Raw "$PSScriptRoot\keymon.cs") -ReferencedAssemblies System.Windows.Forms -OutputAssembly $monExe -OutputType WindowsApplication
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /r:System.Windows.Forms.dll "/out:$monExe" "$PSScriptRoot\keymon.cs" | Out-Host
+if (-not (Test-Path $monExe)) { throw 'keymon build failed' }
 function After() { Ms 900; Log 'type m'; Tap M; Ms 1200; Tap Ret; Ms 1000 }
 foreach ($src in 'Input source 1', 'Input source 2') {
   Session $src
